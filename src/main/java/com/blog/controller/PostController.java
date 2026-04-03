@@ -7,7 +7,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +29,7 @@ import com.blog.service.UserService;
 import jakarta.validation.Valid;
 
 @RestController
+@CrossOrigin(origins = {"http://127.0.0.1:5500", "http://localhost:5500"})
 @RequestMapping("/api/posts")
 public class PostController {
     @Autowired
@@ -39,18 +40,21 @@ public class PostController {
     private CategoryService categoryService;
 
     @PostMapping
-public ResponseEntity<?> createUser(@Valid @RequestBody User user, BindingResult result) {
-    if (result.hasErrors()) {
-        Map<String, String> errors = new HashMap<>();
-        result.getFieldErrors().forEach(error -> {
-            errors.put(error.getField(), error.getDefaultMessage());
-        });
-        return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
+     public ResponseEntity<?> createPost(@Valid @RequestBody Post post, 
+                                        @RequestHeader("Authorization") String authHeader) {
+        try {
+            String token = authHeader.substring(7);
+            User currentUser = userService.getUserToken(token);
+            
+            post.setUser(currentUser);
+            Post createdPost = postService.createPost(post);
+            return new ResponseEntity<>(createdPost, HttpStatus.CREATED);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to create post: " + e.getMessage());
+            return new ResponseEntity<>(error, HttpStatus.UNAUTHORIZED);
+        }
     }
-    
-    User createdUser = userService.createUser(user);
-    return new ResponseEntity<>(createdUser, HttpStatus.CREATED);
-}
       
     @GetMapping
     public List<Post> getAllPosts() {
